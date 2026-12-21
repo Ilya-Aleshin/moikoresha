@@ -1,0 +1,38 @@
+package com.airtickets.booking;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import java.time.Instant;
+import java.util.List;
+
+@Service
+public class BookingService {
+    private final BookingRepository repository;
+    private final FlightCatalog flightCatalog;
+    public BookingService(BookingRepository repository, FlightCatalog flightCatalog) { this.repository=repository; this.flightCatalog=flightCatalog; }
+    public synchronized Passenger createPassenger(String name, String email, String documentNumber) {
+        if (repository.findPassengerByEmail(email).isPresent()) throw new BookingException(HttpStatus.CONFLICT,"Passenger email is already registered");
+        String normalizedDocumentNumber = documentNumber.trim().toUpperCase();
+        if (repository.findPassengerByDocumentNumber(normalizedDocumentNumber).isPresent()) throw new BookingException(HttpStatus.CONFLICT,"Passenger document number is already registered");
+        return repository.savePassenger(new Passenger(0,name.trim(),email.trim().toLowerCase(),normalizedDocumentNumber));
+    }
+    public Passenger getPassenger(long id) { return repository.findPassenger(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Passenger not found")); }
+    public List<Passenger> passengers() { return repository.findPassengers(); }
+    public Ticket book(long passengerId,long flightId,String seat) {
+        getPassenger(passengerId);
+        var price=flightCatalog.priceFor(flightId).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Flight not found"));
+        if (!flightCatalog.seatExists(flightId,seat)) throw new BookingException(HttpStatus.NOT_FOUND,"Seat not found on flight");
+        synchronized (repository) {
+            if (repository.isSeatBooked(flightId,seat)) throw new BookingException(HttpStatus.CONFLICT,"Seat is already booked");
+            return repository.saveTicket(new Ticket(0,passengerId,flightId,seat,price,TicketStatus.BOOKED,Instant.now()));
+        }
+    }
+    public Ticket getTicket(long id) { return repository.findTicket(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Ticket not found")); }
+    public List<Ticket> passengerTickets(long passengerId) { getPassenger(passengerId); return repository.findTicketsByPassenger(passengerId); }
+    public Ticket cancel(long id) {
+        Ticket ticket=getTicket(id);
+        if (ticket.status()!=TicketStatus.BOOKED) throw new BookingException(HttpStatus.CONFLICT,"Only booked tickets can be cancelled");
+        Ticket cancelled=new Ticket(ticket.id(),ticket.passengerId(),ticket.flightId(),ticket.seatNumber(),ticket.price(),TicketStatus.CANCELLED,ticket.createdAt());
+        return repository.saveTicket(cancelled);
+    }
+}
