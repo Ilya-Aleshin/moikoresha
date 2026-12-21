@@ -2,6 +2,7 @@ package com.airtickets.booking;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 
@@ -10,6 +11,7 @@ public class BookingService {
     private final BookingRepository repository;
     private final FlightCatalog flightCatalog;
     public BookingService(BookingRepository repository, FlightCatalog flightCatalog) { this.repository=repository; this.flightCatalog=flightCatalog; }
+    @Transactional
     public synchronized Passenger createPassenger(String name, String email, String documentNumber) {
         if (repository.findPassengerByEmail(email).isPresent()) throw new BookingException(HttpStatus.CONFLICT,"Passenger email is already registered");
         String normalizedDocumentNumber = documentNumber.trim().toUpperCase();
@@ -18,6 +20,7 @@ public class BookingService {
     }
     public Passenger getPassenger(long id) { return repository.findPassenger(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Passenger not found")); }
     public List<Passenger> passengers() { return repository.findPassengers(); }
+    @Transactional
     public Ticket book(long passengerId,long flightId,String seat) {
         getPassenger(passengerId);
         var price=flightCatalog.priceFor(flightId).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Flight not found"));
@@ -29,6 +32,7 @@ public class BookingService {
     }
     public Ticket getTicket(long id) { return repository.findTicket(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Ticket not found")); }
     public List<Ticket> passengerTickets(long passengerId) { getPassenger(passengerId); return repository.findTicketsByPassenger(passengerId); }
+    @Transactional
     public Ticket cancel(long id) {
         Ticket ticket=getTicket(id);
         if (ticket.status()!=TicketStatus.BOOKED) throw new BookingException(HttpStatus.CONFLICT,"Only booked tickets can be cancelled");
