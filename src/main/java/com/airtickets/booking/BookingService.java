@@ -3,6 +3,8 @@ package com.airtickets.booking;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import java.time.Instant;
 import java.util.List;
 
@@ -21,6 +23,7 @@ public class BookingService {
     public Passenger getPassenger(long id) { return repository.findPassenger(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Passenger not found")); }
     public List<Passenger> passengers() { return repository.findPassengers(); }
     @Transactional
+    @CacheEvict(cacheNames = "passengerTickets", key = "#passengerId")
     public Ticket book(long passengerId,long flightId,String seat) {
         getPassenger(passengerId);
         var price=flightCatalog.priceFor(flightId).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Flight not found"));
@@ -31,8 +34,10 @@ public class BookingService {
         }
     }
     public Ticket getTicket(long id) { return repository.findTicket(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Ticket not found")); }
+    @Cacheable(cacheNames = "passengerTickets", key = "#passengerId")
     public List<Ticket> passengerTickets(long passengerId) { getPassenger(passengerId); return repository.findTicketsByPassenger(passengerId); }
     @Transactional
+    @CacheEvict(cacheNames = "passengerTickets", key = "#result.passengerId()")
     public Ticket cancel(long id) {
         Ticket ticket=getTicket(id);
         if (ticket.status()!=TicketStatus.BOOKED) throw new BookingException(HttpStatus.CONFLICT,"Only booked tickets can be cancelled");
