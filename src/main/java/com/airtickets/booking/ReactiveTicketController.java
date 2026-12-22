@@ -4,6 +4,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -26,5 +28,10 @@ public class ReactiveTicketController {
     @GetMapping("/passengers/{id}/tickets")
     public Flux<TicketResponse> passengerTickets(@PathVariable long id) {
         return service.findByPassengerId(id).map(TicketResponse::of);
+    }
+
+    @GetMapping(path = "/ticket-events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<TicketEvent>> ticketEvents() {
+        return service.ticketEvents().map(event -> ServerSentEvent.builder(event).event(event.type().name()).build());
     }
 }
