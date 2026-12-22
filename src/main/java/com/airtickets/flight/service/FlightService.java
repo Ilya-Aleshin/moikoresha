@@ -9,6 +9,9 @@ import com.airtickets.flight.entity.Flight;
 import com.airtickets.flight.repository.AircraftRepository;
 import com.airtickets.flight.repository.FlightRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +35,7 @@ public class FlightService {
         this.bookingRepository = bookingRepository;
     }
 
+    @CacheEvict(cacheNames = "flightLists", allEntries = true)
     public FlightResponse createFlight(FlightRequest request) {
         validateFlight(request);
         if (flightRepository.existsByFlightNumberIgnoreCase(request.flightNumber())) {
@@ -48,15 +52,21 @@ public class FlightService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "flightLists", key = "'all'")
     public List<FlightResponse> getAllFlights() {
         return flightRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "flights", key = "#id")
     public FlightResponse getFlightById(Long id) {
         return toResponse(findFlight(id));
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "flightLists", allEntries = true),
+            @CacheEvict(cacheNames = "flights", key = "#id")
+    })
     public FlightResponse updateFlight(Long id, FlightRequest request) {
         Flight flight = findFlight(id);
         validateFlight(request);

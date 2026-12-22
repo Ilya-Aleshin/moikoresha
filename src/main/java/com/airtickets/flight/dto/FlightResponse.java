@@ -16,5 +16,5 @@ public record FlightResponse(
         FlightStatus status,
         Long aircraftId,
         BigDecimal ticketPrice
-) {
+) implements java.io.Serializable {
 }
