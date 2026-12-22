@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import java.time.Instant;
 import java.util.List;
 
@@ -20,6 +21,7 @@ public class BookingService {
         if (repository.findPassengerByDocumentNumber(normalizedDocumentNumber).isPresent()) throw new BookingException(HttpStatus.CONFLICT,"Passenger document number is already registered");
         return repository.savePassenger(new Passenger(0,name.trim(),email.trim().toLowerCase(),normalizedDocumentNumber));
     }
+    @Cacheable(cacheNames = "passengers", key = "#id")
     public Passenger getPassenger(long id) { return repository.findPassenger(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Passenger not found")); }
     public List<Passenger> passengers() { return repository.findPassengers(); }
     @Transactional
@@ -33,11 +35,15 @@ public class BookingService {
             return repository.saveTicket(new Ticket(0,passengerId,flightId,seat,price,TicketStatus.BOOKED,Instant.now()));
         }
     }
+    @Cacheable(cacheNames = "tickets", key = "#id")
     public Ticket getTicket(long id) { return repository.findTicket(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Ticket not found")); }
     @Cacheable(cacheNames = "passengerTickets", key = "#passengerId")
     public List<Ticket> passengerTickets(long passengerId) { getPassenger(passengerId); return repository.findTicketsByPassenger(passengerId); }
     @Transactional
-    @CacheEvict(cacheNames = "passengerTickets", key = "#result.passengerId()")
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "passengerTickets", key = "#result.passengerId()"),
+            @CacheEvict(cacheNames = "tickets", key = "#id")
+    })
     public Ticket cancel(long id) {
         Ticket ticket=getTicket(id);
         if (ticket.status()!=TicketStatus.BOOKED) throw new BookingException(HttpStatus.CONFLICT,"Only booked tickets can be cancelled");
