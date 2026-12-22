@@ -18,13 +18,15 @@ import static org.mockito.Mockito.when;
 class BookingServiceTest {
     private BookingRepository repository;
     private FlightCatalog flightCatalog;
+    private TicketEventPublisher ticketEventPublisher;
     private BookingService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(BookingRepository.class);
         flightCatalog = mock(FlightCatalog.class);
-        service = new BookingService(repository, flightCatalog);
+        ticketEventPublisher = mock(TicketEventPublisher.class);
+        service = new BookingService(repository, flightCatalog, ticketEventPublisher);
     }
 
     @Test

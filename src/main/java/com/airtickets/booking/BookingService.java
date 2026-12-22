@@ -13,8 +13,13 @@ import java.util.List;
 public class BookingService {
     private final BookingRepository repository;
     private final FlightCatalog flightCatalog;
-    public BookingService(BookingRepository repository, FlightCatalog flightCatalog) { this.repository=repository; this.flightCatalog=flightCatalog; }
-    @Transactional
+    private final TicketEventPublisher ticketEventPublisher;
+    public BookingService(BookingRepository repository, FlightCatalog flightCatalog, TicketEventPublisher ticketEventPublisher) {
+        this.repository=repository;
+        this.flightCatalog=flightCatalog;
+        this.ticketEventPublisher=ticketEventPublisher;
+    }
+    @Transactional(transactionManager = "transactionManager")
     public synchronized Passenger createPassenger(String name, String email, String documentNumber) {
         if (repository.findPassengerByEmail(email).isPresent()) throw new BookingException(HttpStatus.CONFLICT,"Passenger email is already registered");
         String normalizedDocumentNumber = documentNumber.trim().toUpperCase();
@@ -24,7 +29,7 @@ public class BookingService {
     @Cacheable(cacheNames = "passengers", key = "#id")
     public Passenger getPassenger(long id) { return repository.findPassenger(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Passenger not found")); }
     public List<Passenger> passengers() { return repository.findPassengers(); }
-    @Transactional
+    @Transactional(transactionManager = "transactionManager")
     @CacheEvict(cacheNames = "passengerTickets", key = "#passengerId")
     public Ticket book(long passengerId,long flightId,String seat) {
         getPassenger(passengerId);
@@ -32,14 +37,16 @@ public class BookingService {
         if (!flightCatalog.seatExists(flightId,seat)) throw new BookingException(HttpStatus.NOT_FOUND,"Seat not found on flight");
         synchronized (repository) {
             if (repository.isSeatBooked(flightId,seat)) throw new BookingException(HttpStatus.CONFLICT,"Seat is already booked");
-            return repository.saveTicket(new Ticket(0,passengerId,flightId,seat,price,TicketStatus.BOOKED,Instant.now()));
+            Ticket ticket = repository.saveTicket(new Ticket(0,passengerId,flightId,seat,price,TicketStatus.BOOKED,Instant.now()));
+            ticketEventPublisher.publish(ticket, TicketEventType.TICKET_BOOKED);
+            return ticket;
         }
     }
     @Cacheable(cacheNames = "tickets", key = "#id")
     public Ticket getTicket(long id) { return repository.findTicket(id).orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND,"Ticket not found")); }
     @Cacheable(cacheNames = "passengerTickets", key = "#passengerId")
     public List<Ticket> passengerTickets(long passengerId) { getPassenger(passengerId); return repository.findTicketsByPassenger(passengerId); }
-    @Transactional
+    @Transactional(transactionManager = "transactionManager")
     @Caching(evict = {
             @CacheEvict(cacheNames = "passengerTickets", key = "#result.passengerId()"),
             @CacheEvict(cacheNames = "tickets", key = "#id")
@@ -48,6 +55,8 @@ public class BookingService {
         Ticket ticket=getTicket(id);
         if (ticket.status()!=TicketStatus.BOOKED) throw new BookingException(HttpStatus.CONFLICT,"Only booked tickets can be cancelled");
         Ticket cancelled=new Ticket(ticket.id(),ticket.passengerId(),ticket.flightId(),ticket.seatNumber(),ticket.price(),TicketStatus.CANCELLED,ticket.createdAt());
-        return repository.saveTicket(cancelled);
+        Ticket saved = repository.saveTicket(cancelled);
+        ticketEventPublisher.publish(saved, TicketEventType.TICKET_CANCELLED);
+        return saved;
     }
 }
