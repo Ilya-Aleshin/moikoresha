@@ -1,6 +1,7 @@
 
 package com.airtickets.flight.entity;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class Flight {
@@ -13,6 +14,7 @@ public class Flight {
     private LocalDateTime arrivalTime;
     private FlightStatus status;
     private Long aircraftId;
+    private BigDecimal ticketPrice;
 
     public Flight() {
     }
@@ -21,7 +23,8 @@ public class Flight {
                   String departureAirport, String arrivalAirport,
                   LocalDateTime departureTime,
                   LocalDateTime arrivalTime,
-                  FlightStatus status, Long aircraftId) {
+                  FlightStatus status, Long aircraftId,
+                  BigDecimal ticketPrice) {
         this.id = id;
         this.flightNumber = flightNumber;
         this.departureAirport = departureAirport;
@@ -30,6 +33,7 @@ public class Flight {
         this.arrivalTime = arrivalTime;
         this.status = status;
         this.aircraftId = aircraftId;
+        this.ticketPrice = ticketPrice;
     }
 
     public Long getId() {
@@ -94,5 +98,13 @@ public class Flight {
 
     public void setAircraftId(Long aircraftId) {
         this.aircraftId = aircraftId;
+    }
+
+    public BigDecimal getTicketPrice() {
+        return ticketPrice;
+    }
+
+    public void setTicketPrice(BigDecimal ticketPrice) {
+        this.ticketPrice = ticketPrice;
     }
 }
